@@ -70,13 +70,8 @@ export async function POST(req: Request) {
     });
   }
 
-  const { text, title, mocked } = await generateDictationText({
-    gradeLevel,
-    targetRule,
-    targetSubskill: subskill,
-    neeAdaptation,
-  });
-
+  // Primer qui ets, quant has gastat i de qui es el grup; la crida al model,
+  // que es paga, va despres de tot aixo.
   const session = await auth();
   if (!session?.user || (session.user.role !== "TEACHER" && session.user.role !== "SUPERADMIN")) {
     return NextResponse.json({ error: "No autoritzat." }, { status: 401 });
@@ -111,6 +106,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Aquest grup classe no és teu." }, { status: 403 });
     }
   }
+
+  const { text, title, mocked } = await generateDictationText({
+    gradeLevel,
+    targetRule,
+    targetSubskill: subskill,
+    neeAdaptation,
+  });
 
   const settings = parsePlaybackSettings(playback);
 

@@ -31,7 +31,7 @@ export async function regenerateJoinCode(formData: FormData) {
   const allowed =
     group.teacherId === session.user.id ||
     session.user.role === "SUPERADMIN" ||
-    (session.user.role === "SCHOOL_COORD" && group.schoolId === session.user.schoolId);
+    (session.user.role === "SCHOOL_COORD" && !!session.user.schoolId && group.schoolId === session.user.schoolId);
   if (!allowed) throw new Error("Aquest grup no és teu.");
 
   await prisma.classGroup.update({
@@ -121,7 +121,7 @@ async function requireOwnStudent(studentId: string) {
   const allowed =
     student.classGroup?.teacherId === session.user.id ||
     session.user.role === "SUPERADMIN" ||
-    (session.user.role === "SCHOOL_COORD" && student.schoolId === session.user.schoolId);
+    (session.user.role === "SCHOOL_COORD" && !!session.user.schoolId && student.schoolId === session.user.schoolId);
 
   if (!allowed) throw new Error("Aquest alumne/a no és del teu grup.");
   return student;
@@ -171,7 +171,7 @@ export async function deleteClassGroup(formData: FormData) {
   const allowed =
     group.teacherId === session.user.id ||
     session.user.role === "SUPERADMIN" ||
-    (session.user.role === "SCHOOL_COORD" && group.schoolId === session.user.schoolId);
+    (session.user.role === "SCHOOL_COORD" && !!session.user.schoolId && group.schoolId === session.user.schoolId);
   if (!allowed) throw new Error("Aquest grup no és teu.");
 
   await prisma.classGroup.delete({ where: { id: classGroupId } });
@@ -195,7 +195,7 @@ export async function updateStudentNeeds(studentId: string, needs: NeedsProfile)
   const isTheirTeacher = student.classGroup?.teacherId === session.user.id;
   const isSuperadmin = session.user.role === "SUPERADMIN";
   const isTheirCoordinator =
-    session.user.role === "SCHOOL_COORD" && student.schoolId === session.user.schoolId;
+    session.user.role === "SCHOOL_COORD" && !!session.user.schoolId && student.schoolId === session.user.schoolId;
 
   if (!isTheirTeacher && !isSuperadmin && !isTheirCoordinator) {
     throw new Error("Només el docent del grup pot canviar aquestes adaptacions.");
@@ -264,7 +264,7 @@ export async function overrideErrorClassification(formData: FormData) {
   const allowed =
     session.user.role === "SUPERADMIN" ||
     submission.dictation.teacherId === session.user.id ||
-    (session.user.role === "SCHOOL_COORD" &&
+    (session.user.role === "SCHOOL_COORD" && !!session.user.schoolId &&
       submission.student.schoolId === session.user.schoolId);
   if (!allowed) throw new Error("Només el docent del dictat pot esmenar-ne la correcció.");
 

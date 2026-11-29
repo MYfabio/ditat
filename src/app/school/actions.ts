@@ -54,17 +54,35 @@ export async function importUsersCsv(csvText: string): Promise<CsvImportResult> 
       ? (roleRaw.toUpperCase() as Role)
       : "STUDENT";
 
-    await prisma.user.upsert({
+    // Un compte que ja existeix nomes es toca si ja es del centre, o si no en
+    // te cap i el correu es del domini del centre. La resta no son nostres.
+    const existing = await prisma.user.findUnique({
       where: { email },
-      update: { schoolId },
-      create: {
-        email,
-        name: nameRaw || email.split("@")[0],
-        role,
-        schoolId,
-        ...(role === "STUDENT" ? { needsProfile: { ...defaultNeeds } } : {}),
-      },
+      select: { schoolId: true, role: true },
     });
+    if (existing) {
+      const domainOfSchool = !!school?.domain && email.split("@")[1] === school.domain.toLowerCase();
+      const adoptable =
+        existing.schoolId === null && VALID_ROLES.includes(existing.role) && domainOfSchool;
+      if (existing.schoolId !== schoolId && !adoptable) {
+        result.skipped++;
+        result.errors.push(
+          `Línia ${index + 1}: aquest correu ja té un compte fora del centre i no s'ha modificat.`
+        );
+        continue;
+      }
+      if (adoptable) await prisma.user.update({ where: { email }, data: { schoolId } });
+    } else {
+      await prisma.user.create({
+        data: {
+          email,
+          name: nameRaw || email.split("@")[0],
+          role,
+          schoolId,
+          ...(role === "STUDENT" ? { needsProfile: { ...defaultNeeds } } : {}),
+        },
+      });
+    }
     result.created++;
   }
 
@@ -122,6 +140,7 @@ export async function removeTeacherFromSchool(formData: FormData) {
     select: { id: true, schoolId: true, role: true },
   });
   if (!teacher || teacher.schoolId !== coordinator.schoolId) return;
+  if (teacher.role !== "TEACHER") return;
 
   // Els seus grups es queden sense tutor, però no s'esborren.
   await prisma.classGroup.updateMany({
@@ -177,6 +196,15 @@ export async function createClassGroup(formData: FormData) {
 
   if (!name || !gradeLevel) return;
 
+  // El tutor arriba del navegador: ha de ser un docent d'aquest centre.
+  if (teacherId) {
+    const teacher = await prisma.user.findUnique({
+      where: { id: teacherId },
+      select: { schoolId: true, role: true },
+    });
+    if (!teacher || teacher.schoolId !== user.schoolId || teacher.role !== "TEACHER") return;
+  }
+
   await prisma.classGroup.create({
     data: { name, gradeLevel, schoolId: user.schoolId as string, teacherId },
   });
@@ -184,11 +212,25 @@ export async function createClassGroup(formData: FormData) {
 }
 
 export async function assignStudentToClass(formData: FormData) {
-  await requireCoordinator();
+  const coordinator = await requireCoordinator();
 
   const studentId = String(formData.get("studentId") || "");
   const classGroupId = String(formData.get("classGroupId") || "") || null;
   if (!studentId) return;
+
+  const student = await prisma.user.findUnique({
+    where: { id: studentId },
+    select: { schoolId: true, role: true },
+  });
+  if (!student || student.schoolId !== coordinator.schoolId || student.role !== "STUDENT") return;
+
+  if (classGroupId) {
+    const group = await prisma.classGroup.findUnique({
+      where: { id: classGroupId },
+      select: { schoolId: true },
+    });
+    if (!group || group.schoolId !== coordinator.schoolId) return;
+  }
 
   await prisma.user.update({ where: { id: studentId }, data: { classGroupId } });
   revalidatePath("/school");
