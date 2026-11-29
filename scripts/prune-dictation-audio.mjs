@@ -23,16 +23,11 @@ const [{ files, bytes }] = await prisma.$queryRaw`
   FROM "DictationAudio"`;
 console.log(`Locucions desades: ${files} (${mb(bytes)} MB)`);
 
-const antigues = await prisma.dictationAudio.findMany({
-  where: { lastUsedAt: { lt: limit } },
-  select: { dictationId: true, lastUsedAt: true, dictation: { select: { title: true } } },
-});
-console.log(`Sense escoltar des de fa mes de ${dies} dies: ${antigues.length}`);
-for (const a of antigues) {
-  console.log(` - ${a.dictation.title} (${a.lastUsedAt.toISOString().slice(0, 10)})`);
-}
+// Nomes recomptes: els registres d'aquesta tasca els pot llegir qualsevol.
+const antigues = await prisma.dictationAudio.count({ where: { lastUsedAt: { lt: limit } } });
+console.log(`Sense escoltar des de fa mes de ${dies} dies: ${antigues}`);
 
-if (!antigues.length) {
+if (!antigues) {
   console.log("\nNo hi ha res a esborrar.");
 } else if (!esborra) {
   console.log("\nAixo es nomes un informe. Afegeix --esborra per fer-ho de debo.");

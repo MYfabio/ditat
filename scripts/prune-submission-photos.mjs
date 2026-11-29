@@ -10,6 +10,9 @@
  * l'alumne ja ha vist el dictat corregit, i guardar la cal·ligrafia d'un menor
  * mes enlla d'aixo no aporta res.
  *
+ * Els registres d'aquesta tasca els pot llegir qualsevol: nomes s'hi escriuen
+ * recomptes, mai noms, correus ni titols.
+ *
  *   node scripts/prune-submission-photos.mjs            # informe, no esborra res
  *   node scripts/prune-submission-photos.mjs --dies=60 --esborra
  */
@@ -36,22 +39,10 @@ const criteri = {
   status: { in: ["EVALUATED", "REVIEWED"] },
 };
 
-const antigues = await prisma.submission.findMany({
-  where: criteri,
-  select: {
-    id: true,
-    createdAt: true,
-    student: { select: { name: true, email: true } },
-    dictation: { select: { title: true } },
-  },
-});
-console.log(`Corregides fa mes de ${dies} dies: ${antigues.length}`);
-for (const s of antigues) {
-  const qui = s.student.name || s.student.email;
-  console.log(` - ${qui}: ${s.dictation.title} (${s.createdAt.toISOString().slice(0, 10)})`);
-}
+const antigues = await prisma.submission.count({ where: criteri });
+console.log(`Corregides fa mes de ${dies} dies: ${antigues}`);
 
-if (!antigues.length) {
+if (!antigues) {
   console.log("\nNo hi ha res a esborrar.");
 } else if (!esborra) {
   console.log("\nAixo es nomes un informe. Afegeix --esborra per fer-ho de debo.");
