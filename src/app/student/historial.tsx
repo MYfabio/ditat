@@ -39,9 +39,11 @@ export type EntregaHistorial = {
 export function Historial({
   entregues,
   obertPerDefecte = null,
+  photoEnabled,
 }: {
   entregues: EntregaHistorial[];
   obertPerDefecte?: string | null;
+  photoEnabled: boolean;
 }) {
   const [obert, setObert] = useState<string | null>(obertPerDefecte);
   const [repetint, setRepetint] = useState<string | null>(null);
@@ -138,6 +140,7 @@ export function Historial({
                     rawText={e.dictat.rawText}
                     audioUrl={e.dictat.hasAudio ? `/api/dictations/${e.dictat.id}/audio` : null}
                     playback={e.dictat.playback as never}
+                    photoEnabled={photoEnabled}
                   />
                 ) : (
                   <Button variant="outline" size="sm" onClick={() => setRepetint(e.id)}>

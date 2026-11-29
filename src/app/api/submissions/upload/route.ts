@@ -9,6 +9,7 @@ import { countWords } from "@/lib/dictation-rules";
 import { loadLearningProfile, refreshLearningProfile } from "@/lib/adaptive-dictations";
 import { progressNote } from "@/lib/learning-profile";
 import { comprovaLimit, TOPALLS, quantFalta } from "@/lib/rate-limit";
+import { hasVisionKey } from "@/lib/ai/clients";
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -24,6 +25,18 @@ export async function POST(req: Request) {
   };
 
   const typed = typedText?.trim();
+
+  // Sense lector de text configurat, una foto no es pot llegir: ni es desa ni
+  // es puntua.
+  if (!typed && photoDataUrl && !hasVisionKey) {
+    return NextResponse.json(
+      {
+        error:
+          "La correcció per foto no està disponible ara mateix. Escriu el dictat amb el teclat.",
+      },
+      { status: 503 }
+    );
+  }
 
   // Corregir es paga: OCR de la foto i despres el model que compara. Mateix
   // motiu que a la generacio de dictats.
@@ -90,26 +103,35 @@ export async function POST(req: Request) {
     // que ha millorat. Es llegeix ara perque d'aqui a un moment ja no hi sera.
     const profileBefore = await loadLearningProfile(session.user.id).catch(() => null);
 
+    // El text escrit amb el teclat ja es definitiu: només les fotos passen per
+    // OCR. Es llegeix abans de desar res: si no es pot llegir, no hi ha ni
+    // entrega ni nota.
+    let text = typed ?? "";
+    let words: OcrWord[] = [];
+    if (!typed) {
+      const ocr = await extractTextFromImage(photoDataUrl!);
+      if (ocr.mocked) {
+        return NextResponse.json(
+          {
+            error:
+              "No s'ha pogut llegir la foto, així que no s'ha posat cap nota. Torna-ho a provar amb una foto més clara o escriu el dictat amb el teclat.",
+          },
+          { status: 422 }
+        );
+      }
+      text = ocr.text;
+      words = ocr.words;
+    }
+
     const submission = await prisma.submission.create({
       data: {
         dictationId,
         studentId: session.user.id,
         photoUrl: typed ? null : photoDataUrl,
         inputMethod: typed ? "KEYBOARD" : "PHOTO",
-        status: typed ? "AI_EVALUATING" : "OCR_PROCESSING",
+        status: "AI_EVALUATING",
       },
     });
-
-    // El text escrit amb el teclat ja es definitiu: només les fotos passen per OCR.
-    let text = typed ?? "";
-    let ocrMocked = false;
-    let words: OcrWord[] = [];
-    if (!typed) {
-      const ocr = await extractTextFromImage(photoDataUrl!);
-      text = ocr.text;
-      words = ocr.words;
-      ocrMocked = ocr.mocked;
-    }
 
     const evaluation = await evaluateSubmission(dictation.rawText, text);
 
@@ -186,7 +208,7 @@ export async function POST(req: Request) {
       progress,
       // Quantes paraules l'OCR no ha sabut llegir prou be per corregir-les.
       uncertain: uncertain.length,
-      mocked: ocrMocked || evaluation.mocked,
+      mocked: evaluation.mocked,
       profile: profile && {
         averageScore: profile.averageScore,
         weakestRule: profile.weakestRule,

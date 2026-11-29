@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { auth } from "@/auth";
+import { hasVisionKey } from "@/lib/ai/clients";
 import { prisma } from "@/lib/prisma";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DbNotice } from "@/components/dashboard/db-notice";
@@ -297,7 +298,11 @@ export default async function StudentPage(props: PageProps<"/student">) {
                 apunta-t&apos;hi amb el codi de mes amunt.
               </div>
             ) : (
-              <DictationQueue pending={pendents} sentencesPerChunk={sentencesPerChunk(needs)} />
+              <DictationQueue
+                pending={pendents}
+                sentencesPerChunk={sentencesPerChunk(needs)}
+                photoEnabled={hasVisionKey}
+              />
             )}
 
             {/* La darrera correccio, a la vista de qui entra: es pot mirar sense
@@ -308,7 +313,11 @@ export default async function StudentPage(props: PageProps<"/student">) {
                   <CardTitle className="text-base">La teva última correcció</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <Historial entregues={historial.slice(0, 1)} obertPerDefecte={historial[0].id} />
+                  <Historial
+                    entregues={historial.slice(0, 1)}
+                    obertPerDefecte={historial[0].id}
+                    photoEnabled={hasVisionKey}
+                  />
                   <p className="mt-3 text-xs text-muted-foreground">
                     Totes les teves correccions i el teu progrés són a «Els meus progressos».
                   </p>
@@ -384,7 +393,7 @@ export default async function StudentPage(props: PageProps<"/student">) {
               </p>
             )}
 
-            <Historial entregues={historial} />
+            <Historial entregues={historial} photoEnabled={hasVisionKey} />
           </CardContent>
         </Card>
 

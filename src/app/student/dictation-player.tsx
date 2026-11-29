@@ -78,6 +78,7 @@ export function DictationPlayer({
   ajudaOberta = false,
   ajudaCurta = false,
   esPrimaria: alumnePrimaria = false,
+  photoEnabled = false,
 }: {
   dictationId: string;
   title: string;
@@ -92,6 +93,8 @@ export function DictationPlayer({
   ajudaOberta?: boolean;
   ajudaCurta?: boolean;
   esPrimaria?: boolean;
+  /** Nomes hi ha correccio per foto si el servidor te lector de text. */
+  photoEnabled?: boolean;
 }) {
   const router = useRouter();
   const chunks = useMemo(
@@ -507,16 +510,23 @@ export function DictationPlayer({
                 <Keyboard className="size-4" />
                 Escriure amb el teclat
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === "photo" ? "default" : "ghost"}
-                onClick={() => setMode("photo")}
-              >
-                <Camera className="size-4" />
-                Fer una foto
-              </Button>
+              {photoEnabled && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mode === "photo" ? "default" : "ghost"}
+                  onClick={() => setMode("photo")}
+                >
+                  <Camera className="size-4" />
+                  Fer una foto
+                </Button>
+              )}
             </div>
+            {!photoEnabled && (
+              <p className="mb-3 text-xs text-muted-foreground">
+                La correcció per foto no està disponible ara mateix.
+              </p>
+            )}
 
             {mode === "keyboard" ? (
               <div className="space-y-3">

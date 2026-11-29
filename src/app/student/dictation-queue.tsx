@@ -39,9 +39,11 @@ export type DictationForStudent = {
 export function DictationQueue({
   pending,
   sentencesPerChunk,
+  photoEnabled,
 }: {
   pending: DictationForStudent[];
   sentencesPerChunk: number;
+  photoEnabled: boolean;
 }) {
   const [actual, setActual] = useState(0);
 
@@ -76,6 +78,7 @@ export function DictationQueue({
         ajudaOberta={d.ajudaOberta}
         ajudaCurta={d.ajudaCurta}
         esPrimaria={d.esPrimaria}
+        photoEnabled={photoEnabled}
       />
 
       {altres.length > 0 && (
