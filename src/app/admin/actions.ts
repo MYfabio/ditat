@@ -177,7 +177,7 @@ export async function deleteUser(formData: FormData): Promise<BaixaUsuariResulta
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, schoolId: true, stripeSubscriptionId: true },
+    select: { id: true, email: true, role: true, schoolId: true, stripeSubscriptionId: true },
   });
   if (!user) return { ok: false, error: "Aquest usuari ja no existeix." };
 
@@ -220,6 +220,7 @@ export async function deleteUser(formData: FormData): Promise<BaixaUsuariResulta
   await prisma.dictation.updateMany({ where: { teacherId: userId }, data: { teacherId: null } });
 
   await prisma.user.delete({ where: { id: userId } });
+  await enviarAvis({ tipus: "baixa", centre: dominiDe(user.email), datos: { rol: rolComu(user.role) } });
 
   revalidatePath("/admin");
   if (user.schoolId) revalidatePath(`/admin/centre/${user.schoolId}`);

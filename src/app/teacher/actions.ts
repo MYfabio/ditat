@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { dominiDe, enviarAvis, rolComu } from "@/lib/avisos";
 import { type NeedsProfile } from "@/lib/needs-profile";
 import { Prisma } from "@prisma/client";
 import { freeJoinCode } from "@/lib/join-code-server";
@@ -144,9 +145,10 @@ export async function removeStudentFromGroup(formData: FormData) {
 export async function deleteStudent(formData: FormData) {
   const studentId = String(formData.get("studentId") || "");
   if (!studentId) return;
-  await requireOwnStudent(studentId);
+  const student = await requireOwnStudent(studentId);
 
   await prisma.user.delete({ where: { id: studentId } });
+  await enviarAvis({ tipus: "baixa", centre: dominiDe(student.email), datos: { rol: rolComu(student.role) } });
   revalidaGrups();
 }
 

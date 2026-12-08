@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
+import { dominiDe, enviarAvis, rolComu } from "@/lib/avisos";
 import { PARAULA_CONFIRMACIO, type ResultatBaixa } from "./constants";
 
 /**
@@ -34,6 +35,7 @@ export async function esborrarElMeuCompte(
     where: { id: session.user.id },
     select: {
       id: true,
+      email: true,
       role: true,
       schoolId: true,
       stripeCustomerId: true,
@@ -91,6 +93,7 @@ export async function esborrarElMeuCompte(
   // La resta —entregues, sessions, comptes vinculats, progres— penja de l'usuari
   // i marxa amb ell.
   await prisma.user.delete({ where: { id: jo.id } });
+  await enviarAvis({ tipus: "baixa", centre: dominiDe(jo.email), datos: { rol: rolComu(jo.role) } });
 
   await signOut({ redirect: false });
   redirect("/?compte=esborrat");
